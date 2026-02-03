@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CyberCalc 2026</title>
+    <style>
+        :root {
+            --bg-color: #050505;
+            --card-bg: #0d0d0d;
+            --neon-blue: #00f3ff;
+            --neon-pink: #ff0055;
+            --text-color: #00f3ff;
+            --grid-line: rgba(0, 243, 255, 0.05);
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: linear-gradient(var(--grid-line) 1px, transparent 1px),
+                              linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+            background-size: 30px 30px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+        }
+
+        /* Efeito de Scanline (Linhas de TV antiga) */
+        body::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 10;
+            background-size: 100% 4px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .calculator {
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 5px;
+            border: 2px solid var(--neon-blue);
+            box-shadow: 0 0 20px var(--neon-blue), inset 0 0 10px var(--neon-blue);
+            width: 340px;
+            position: relative;
+            z-index: 20;
+        }
+
+        .display {
+            background: #000;
+            color: var(--text-color);
+            text-align: right;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid var(--neon-blue);
+            min-height: 70px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            box-shadow: inset 0 0 15px rgba(0, 243, 255, 0.3);
+        }
+
+        #previous-operand { font-size: 0.9rem; opacity: 0.6; min-height: 1.2rem; }
+        #current-operand { font-size: 2.2rem; text-shadow: 0 0 10px var(--neon-blue); }
+
+        .buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+
+        button {
+            background: rgba(0, 243, 255, 0.05);
+            border: 1px solid var(--neon-blue);
+            color: var(--neon-blue);
+            padding: 18px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-shadow: 0 0 5px var(--neon-blue);
+        }
+
+        button:hover {
+            background: var(--neon-blue);
+            color: #000;
+            box-shadow: 0 0 25px var(--neon-blue);
+            transform: scale(1.05);
+        }
+
+        button:active { transform: scale(0.95); }
+
+        .btn-operator { border-color: var(--neon-pink); color: var(--neon-pink); text-shadow: 0 0 5px var(--neon-pink); }
+        .btn-operator:hover { background: var(--neon-pink); box-shadow: 0 0 25px var(--neon-pink); }
+
+        .btn-special { border-color: #ffaa00; color: #ffaa00; text-shadow: 0 0 5px #ffaa00; }
+
+        .btn-equal { 
+            grid-column: span 2;
+            border-color: #39ff14; 
+            color: #39ff14; 
+            text-shadow: 0 0 5px #39ff14; 
+        }
+        .btn-equal:hover { background: #39ff14; box-shadow: 0 0 25px #39ff14; }
+    </style>
+</head>
+<body>
+
+    <div class="calculator">
+        <div class="display">
+            <div id="previous-operand"></div>
+            <div id="current-operand">0</div>
+        </div>
+        <div class="buttons">
+            <button class="btn-special" onclick="clearDisplay()">AC</button>
+            <button class="btn-special" onclick="deleteNumber()">DEL</button>
+            <button class="btn-operator" onclick="chooseOperator('/')">÷</button>
+            <button class="btn-operator" onclick="chooseOperator('*')">×</button>
+            
+            <button onclick="appendNumber('7')">7</button>
+            <button onclick="appendNumber('8')">8</button>
+            <button onclick="appendNumber('9')">9</button>
+            <button class="btn-operator" onclick="chooseOperator('-')">-</button>
+            
+            <button onclick="appendNumber('4')">4</button>
+            <button onclick="appendNumber('5')">5</button>
+            <button onclick="appendNumber('6')">6</button>
+            <button class="btn-operator" onclick="chooseOperator('+')">+</button>
+            
+            <button onclick="appendNumber('1')">1</button>
+            <button onclick="appendNumber('2')">2</button>
+            <button onclick="appendNumber('3')">3</button>
+            <button onclick="appendNumber('.')">.</button>
+            
+            <button onclick="appendNumber('0')">0</button>
+            <button class="btn-equal" onclick="compute()">EXE_RUN</button>
+        </div>
+    </div>
+
+    <script>
+        let currentInput = '0';
+        let previousInput = '';
+        let operation = null;
+
+        const currentText = document.getElementById('current-operand');
+        const previousText = document.getElementById('previous-operand');
+
+        function updateDisplay() {
+            currentText.innerText = currentInput;
+            previousText.innerText = operation ? `${previousInput} ${operation}` : '';
+        }
+
+        function appendNumber(number) {
+            if (number === '.' && currentInput.includes('.')) return;
+            if (currentInput === '0' && number !== '.') {
+                currentInput = number;
+            } else {
+                currentInput += number;
+            }
+            updateDisplay();
+        }
+
+        function chooseOperator(op) {
+            if (currentInput === '') return;
+            if (previousInput !== '') compute();
+            operation = op;
+            previousInput = currentInput;
+            currentInput = '';
+            updateDisplay();
+        }
+
+        function compute() {
+            let result;
+            const prev = parseFloat(previousInput);
+            const current = parseFloat(currentInput);
+            if (isNaN(prev) || isNaN(current)) return;
+
+            switch (operation) {
+                case '+': result = prev + current; break;
+                case '-': result = prev - current; break;
+                case '*': result = prev * current; break;
+                case '/': result = current === 0 ? "ERROR" : prev / current; break;
+                default: return;
+            }
+            currentInput = result.toString();
+            operation = null;
+            previousInput = '';
+            updateDisplay();
+        }
+
+        function clearDisplay() {
+            currentInput = '0';
+            previousInput = '';
+            operation = null;
+            updateDisplay();
+        }
+
+        function deleteNumber() {
+            currentInput = currentInput.toString().slice(0, -1);
+            if (currentInput === '') currentInput = '0';
+            updateDisplay();
+        }
+    </script>
+</body>
+</html>
